@@ -64,7 +64,7 @@ function autoAllocate(){
      for(let i=0;i<take;i++)target.items.push({type:'student',student:arr[pos++]});
      if(pos<arr.length&&take===0)ri++;
    }
-   return {next:ri,remaining:arr.length-pos};
+   return {next:pos===arr.length&&dedicated?Math.min(ri+1,plan.length):ri,remaining:arr.length-pos};
  }
  if($('pwdSeparate').checked&&pwd.length){
    let result=fillSequential(pwd,0,true);
