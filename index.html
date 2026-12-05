@@ -52,11 +52,17 @@ function autoAllocate(){
  function fillSequential(arr, startIndex, dedicated){
    let pos=0,ri=startIndex;
    while(pos<arr.length&&ri<plan.length){
-     let target=plan[ri],free=target.room.seats.length-target.items.length;
+     let target=plan[ri],gkey=keyOf(arr[pos]);
+     let existingKeys=new Set(target.items.map(x=>keyOf(x.student)));
+     let resultingKeys=new Set(existingKeys);resultingKeys.add(gkey);
+     let headingSlots=resultingKeys.size>1?resultingKeys.size:0;
+     let free=target.room.seats.length-target.items.length-headingSlots;
      if(free<=0){ri++;continue}
-     let take=Math.min(free,arr.length-pos);
+     let sameGroup=0;
+     while(pos+sameGroup<arr.length&&keyOf(arr[pos+sameGroup])===gkey)sameGroup++;
+     let take=Math.min(free,sameGroup);
      for(let i=0;i<take;i++)target.items.push({type:'student',student:arr[pos++]});
-     if(pos<arr.length)ri++;
+     if(pos<arr.length&&take===0)ri++;
    }
    return {next:ri,remaining:arr.length-pos};
  }
