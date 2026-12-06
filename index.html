@@ -10,7 +10,7 @@
 </style><style id="pageStyle">@page{size:A4 landscape;margin:5mm}</style></head><body>
 <header class="top"><div class="brandline"><span class="brandmark">SOL</span><div><h1>SSCBS | Examination Operations Portal</h1><p>Seating Allocation · Room Management · Answer Sheet Bundling</p></div><span class="headerTag">UNIVERSITY OF DELHI</span></div></header>
 <div class="wrap">
-<section class="panel noPrint"><h2>01  ·  STUDENT DATABASE</h2><div class="row"><input type="file" id="dbFile" accept=".txt,.csv,.tsv"><button class="btn" onclick="loadDB()">Import Student Data</button><button class="btn secondary" onclick="downloadSample()">Download CSV Template</button></div><p class="muted">TXT / CSV / TSV (UTF-8 or UTF-16). Expected fields: course, examRollNo, Sem, subjectName, subjectCode, paperType, handicapType, examDate, examTime. Column names can vary; first row must contain headings. You can import multiple examination dates and shifts in one file. Available sessions will appear automatically after import.</p><div id="dbStatus" class="muted">No student data imported yet.</div></section>
+<section class="panel noPrint"><h2>01  ·  STUDENT DATABASE</h2><div class="row"><input type="file" id="dbFile" accept=".txt,.csv,.tsv" multiple><button class="btn" onclick="loadDB()">Import Selected CSV Files</button><button class="btn secondary" onclick="downloadSample()">Download CSV Template</button></div><p class="muted">Select one or multiple daily portal CSV files together (UTF-8 or UTF-16). The importer combines all selected files, skips exact duplicate candidate-paper records, and detects exam dates and shifts automatically. Your files are processed locally in this browser.</p><div id="dbStatus" class="muted">No student data imported yet.</div></section>
 <section class="panel noPrint"><h2>02  ·  ROOM CONFIGURATION & ALLOCATION</h2><div class="row"><label>Exam Date <input id="examDate" type="date"></label><label>Exam Shift / Time <select id="examTime"><option value="">Select examination session</option></select></label><label><input type="checkbox" id="pwdSeparate" checked> Allocate PWD candidates to a dedicated room</label><label>Dedicated PWD Room <select id="pwdRoom"><option value="">Choose dedicated PWD room</option></select></label><label><input type="checkbox" id="useSuggestions"> Enable custom room sequence</label></div><p class="muted">Agar suggestions tick nahi karte, software available rooms ko master sequence mein use karke minimum subject mixing ki koshish karega. PWD candidates ko ek room mein fit na hone par next room diya jayega.</p><div id="roomPicker" class="row"></div><details class="capacityPanel"><summary><b>Room Capacity Settings</b> <span class="muted">— Expand to configure desk rows</span></summary><div id="roomCapacityPicker" class="row" style="margin-top:10px"></div></details><div class="row"><button class="btn green" onclick="autoAllocate()">Generate Seating Plan</button><button class="btn secondary" onclick="clearPlan()">Reset Plan</button><span id="allocationStatus" class="muted"></span></div></section>
 <section class="panel noPrint"><h2>03  ·  SEATING PLAN & PRINT</h2><div class="row"><button class="btn" onclick="showPlans()">Preview Room Plans</button><button class="btn secondary" onclick="window.print()">Print / Export PDF</button><button class="btn secondary" onclick="downloadRoomReport()">Export Room–Subject Report</button></div><div id="planSummary" class="muted">No seating plan generated.</div></section>
 <section class="panel noPrint"><h2>04  ·  ROOM-WISE ACADEMIC REPORT</h2><div id="roomReport" class="muted">Generate a seating plan to view the room-wise report.</div></section>
@@ -32,7 +32,58 @@ function timeLabel(s){return String(s||'').trim().replace(/\s+/g,' ').toUpperCas
 function compareStudents(a,b){return String(a.course||'').localeCompare(String(b.course||''),undefined,{numeric:true,sensitivity:'base'})||String(a.subjectCode||'').localeCompare(String(b.subjectCode||''),undefined,{numeric:true,sensitivity:'base'})||String(a.examRollNo||'').localeCompare(String(b.examRollNo||''),undefined,{numeric:true,sensitivity:'base'})}
 function refreshShiftOptions(preferred=''){let date=$('examDate').value;let times=[...new Set(students.filter(s=>toISO(s.examDate)===date).map(s=>timeLabel(s.examTime)).filter(Boolean))];$('examTime').innerHTML='<option value="">Select examination session</option>'+times.map(t=>`<option value="${esc(t)}">${esc(t)}</option>`).join('');if(preferred&&times.includes(timeLabel(preferred)))$('examTime').value=timeLabel(preferred);else if(times.length===1)$('examTime').value=times[0];}
 function getActiveStudents(){let d=$('examDate').value,t=timeLabel($('examTime').value);return students.filter(s=>toISO(s.examDate)===d&&timeLabel(s.examTime)===t).sort(compareStudents)}
-async function loadDB(){let f=$('dbFile').files[0];if(!f){alert('Please choose TXT / CSV file');return}let buf=await f.arrayBuffer(),text;try{text=new TextDecoder('utf-16le').decode(buf);if(!text.toLowerCase().includes('exam')&&!text.toLowerCase().includes('roll'))text=new TextDecoder('utf-8').decode(buf)}catch(e){text=await f.text()}let rows=parseDelimited(text),h=rows.shift().map(x=>x.trim());students=rows.map((r,i)=>({course:field(r,h,['course','programme','program']),examRollNo:field(r,h,['examRollNo','exam roll no','rollno','roll number','roll no']),Sem:field(r,h,['Part','part','Sem','semester']),subjectName:field(r,h,['subjectName','subject name','paper name','subject']),subjectCode:field(r,h,['subjectCode','subject code','paper code','upc']),examCode:field(r,h,['examCode','exam code']),paperName:field(r,h,['paperName','paper name','subjectName','subject name','paper']),paperType:field(r,h,['paperType','paper type']),handicapType:field(r,h,['handicapType','handicap type','pwd','disability']),examDate:field(r,h,['examDate','exam date','date']),examTime:field(r,h,['examTime','exam time','time']),_i:i})).filter(x=>x.examRollNo);students.sort(compareStudents);let dates=[...new Set(students.map(s=>toISO(s.examDate)).filter(Boolean))].sort();let dateCounts=dates.map(d=>`${d}: ${students.filter(s=>toISO(s.examDate)===d).length}`).join(' • ');$('dbStatus').innerHTML=`<b>${students.length}</b> candidates loaded across <b>${dates.length}</b> exam date(s) and <b>${new Set(students.map(s=>timeLabel(s.examTime)).filter(Boolean)).size}</b> shift/time(s).<br>${dateCounts}<br>Select the required date and shift to create a plan.`;if(dates.length){$('examDate').value=dates.slice().sort((a,b)=>students.filter(s=>toISO(s.examDate)===b).length-students.filter(s=>toISO(s.examDate)===a).length)[0];refreshShiftOptions();}renderRoomPicker();updateSelectionStatus()}
+async function loadDB(){
+ const files=[...($('dbFile').files||[])];
+ if(!files.length){alert('Please choose one or more TXT / CSV files');return}
+ const imported=[];let skippedRows=0,failedFiles=[];
+ for(const f of files){
+  try{
+   const buf=await f.arrayBuffer();let text='';
+   try{text=new TextDecoder('utf-16le').decode(buf);if(!/exam|roll|course/i.test(text))text=new TextDecoder('utf-8').decode(buf)}catch(e){text=await f.text()}
+   text=text.replace(/^\\uFEFF/,'');
+   const rows=parseDelimited(text);if(!rows.length){failedFiles.push(f.name+' (empty file)');continue}
+   const h=rows.shift().map(x=>x.trim().replace(/^\\uFEFF/,''));
+   if(!h.some(x=>['examrollno','exam roll no','rollno','roll number','roll no'].includes(norm(x)))){failedFiles.push(f.name+' (Exam Roll No. column missing)');continue}
+   rows.forEach((row,i)=>{
+    const student={
+     course:field(row,h,['course','programme','program']),
+     courseCode:field(row,h,['courseCode','course code']),
+     examRollNo:field(row,h,['examRollNo','exam roll no','rollno','roll number','roll no']),
+     solRollNo:field(row,h,['solRollNo','sol roll no']),
+     studentName:field(row,h,['studentName','student name','name']),
+     Sem:field(row,h,['Part','part','Sem','semester']),
+     subjectName:field(row,h,['subjectName','subject name','paper name','subject']),
+     subjectCode:field(row,h,['subjectCode','subject code','paper code','upc']),
+     examCode:field(row,h,['examCode','exam code']),
+     paperName:field(row,h,['paperName','paper name','subjectName','subject name','paper']),
+     paperType:field(row,h,['paperType','paper type']),
+     paperTypeCode:field(row,h,['paperTypeCode','paper type code']),
+     handicapType:field(row,h,['handicapType','handicap type','pwd','disability']),
+     examDate:field(row,h,['examDate','exam date','date']),
+     examTime:field(row,h,['examTime','exam time','time']),
+     paperExamCenterCode:field(row,h,['paperExamCenterCode','paper exam center code']),
+     paperExamCenterName:field(row,h,['paperExamCenterName','paper exam center name']),
+     _sourceFile:f.name,_i:imported.length+i
+    };
+    if(student.examRollNo)imported.push(student);else skippedRows++;
+   });
+  }catch(err){failedFiles.push(f.name+' ('+(err.message||'read error')+')')}
+ }
+ if(!imported.length){alert('No valid student records found. Check the selected CSV files.');$('dbStatus').textContent='No valid records imported.';return}
+ const seen=new Set();let duplicateCount=0;
+ students=[];
+ for(const st of imported){
+  const k=[toISO(st.examDate),timeLabel(st.examTime),String(st.examRollNo).trim(),String(st.subjectCode||'').trim(),String(st.subjectName||'').trim(),String(st.paperType||'').trim()].join('|').toLowerCase();
+  if(seen.has(k)){duplicateCount++;continue}
+  seen.add(k);students.push(st);
+ }
+ students.sort(compareStudents);
+ const dates=[...new Set(students.map(s=>toISO(s.examDate)).filter(Boolean))].sort();
+ const dateCounts=dates.map(d=>{const list=students.filter(s=>toISO(s.examDate)===d);const shifts=[...new Set(list.map(s=>timeLabel(s.examTime)).filter(Boolean))];return d+': '+list.length+' candidates ('+shifts.map(t=>t+': '+list.filter(s=>timeLabel(s.examTime)===t).length).join(', ')+')'}).join(' • ');
+ $('dbStatus').innerHTML='<b>'+students.length+'</b> candidates loaded from <b>'+files.length+'</b> file(s) across <b>'+dates.length+'</b> exam date(s).<br><b>'+duplicateCount+'</b> duplicate record(s) skipped • <b>'+skippedRows+'</b> row(s) without Exam Roll No. skipped.<br>'+dateCounts+(failedFiles.length?'<br><span class="warn">Files not imported: '+esc(failedFiles.join('; '))+'</span>':'')+'<br>Select the required date and shift to create a plan.';
+ if(dates.length){$('examDate').value=dates.slice().sort((a,b)=>students.filter(s=>toISO(s.examDate)===b).length-students.filter(s=>toISO(s.examDate)===a).length)[0];refreshShiftOptions();}
+ renderRoomPicker();updateSelectionStatus();
+}
 function updateSelectionStatus(){activeStudents=getActiveStudents();let date=$('examDate').value;let shifts=[...new Set(students.filter(s=>toISO(s.examDate)===date).map(s=>timeLabel(s.examTime)).filter(Boolean))];let dateCounts=[...new Set(students.map(s=>toISO(s.examDate)).filter(Boolean))].sort().map(d=>`${d}: ${students.filter(s=>toISO(s.examDate)===d).length}`).join(' • ');$('dbStatus').innerHTML=`<b>${students.length}</b> total candidates loaded • Selected: <b>${activeStudents.length}</b> candidates • ${shifts.length} shift(s) on selected date.<br>${dateCounts}<br>${!$('examTime').value?'Please select a shift/time.':''}`;}
 $('examDate').addEventListener('change',()=>{refreshShiftOptions();updateSelectionStatus();clearPlan()});$('examTime').addEventListener('change',()=>{updateSelectionStatus();clearPlan()});
 function getRoomRowSettings(r){if(!roomRows[r.id])roomRows[r.id]=Array.from({length:r.cols},(_,c)=>({active:true,capacity:r.seats.filter(z=>z.c===c).length}));return roomRows[r.id]}
