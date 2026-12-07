@@ -45,7 +45,7 @@
 }
 .attendancePage{background:#fff;color:#111;margin:14px auto;padding:18px;max-width:800px;border:1px solid #cbd5e1;page-break-after:always;font-family:Arial,sans-serif}
 .attendanceHeader{text-align:center;position:relative;line-height:1.4}.attendanceHeader h2{font-size:17px;margin:3px 35px}.attendanceHeader h3{font-size:15px;margin:12px 0 8px;text-decoration:underline}.attendanceSol{position:absolute;right:0;top:0;border:2px solid #173b70;padding:3px 8px;font-weight:900;color:#173b70}
-.attendanceMeta{display:flex;justify-content:space-between;gap:12px;margin:9px 0;font-size:11px;flex-wrap:wrap}.attendanceTable{width:100%;border-collapse:collapse;font-size:10px;margin-top:12px}.attendanceTable th,.attendanceTable td{border:1px solid #333;padding:7px 5px;height:30px}.attendanceStatusSelect{width:100%;border:0;background:transparent;font:inherit;font-weight:700;text-align:center}@media print{.attendanceStatusSelect{appearance:none;-webkit-appearance:none;color:#111}}.attendanceTable th{text-align:center;background:#f0f3f8}.attendanceTable td:nth-child(1),.attendanceTable td:nth-child(2){text-align:center}.attendanceFooter{display:flex;justify-content:space-between;margin-top:14px;font-size:11px;font-weight:bold}.invigilatorLine{margin-top:24px;font-size:11px}
+.attendanceMeta{display:flex;justify-content:space-between;gap:12px;margin:9px 0;font-size:11px;flex-wrap:wrap}.attendanceTable{width:100%;border-collapse:collapse;font-size:10px;margin-top:12px}.attendanceTable th,.attendanceTable td{border:1px solid #333;padding:7px 5px;height:30px}.absentTick{display:inline-flex;align-items:center;justify-content:center;gap:4px;font-size:10px;font-weight:700}.absentTick input{width:15px;height:15px;accent-color:#111}.attendanceTable th{text-align:center;background:#f0f3f8}.attendanceTable td:nth-child(1),.attendanceTable td:nth-child(2){text-align:center}.attendanceFooter{display:flex;justify-content:space-between;margin-top:14px;font-size:11px;font-weight:bold}.invigilatorLine{margin-top:24px;font-size:11px}
 @media print{body.printingAttendance #printOutput,body.printingAttendance .top,body.printingAttendance .noPrint{display:none!important}body.printingAttendance #attendanceOutput{display:block!important}body.printingAttendance .attendancePage{border:0;margin:0;padding:0;max-width:none;break-after:page;page-break-after:always}body.printingAttendance .attendancePage:last-child{break-after:auto;page-break-after:auto}}
 </style><style id="pageStyle">@page{size:A4 landscape;margin:5mm}</style></head><body>
 <header class="top"><div class="brandline"><span class="brandmark">SOL</span><div><h1>SSCBS | Examination Operations Portal</h1><p>Seating Allocation · Room Management · Answer Sheet Bundling</p></div><span class="headerTag">UNIVERSITY OF DELHI</span></div></header>
@@ -267,10 +267,10 @@ function generateAttendanceSheets(){
  let html='';
  for(const p of rooms){
   const list=p.items.filter(x=>x.type==='student').map(x=>x.student);
-  const rows=list.map((s,i)=>'<tr><td>'+ (i+1) +'</td><td>'+esc(s.examRollNo)+'</td><td>'+esc(s.studentName||'')+'</td><td></td><td><select class="attendanceStatusSelect" data-room="'+esc(p.room.id)+'" data-roll="'+esc(s.examRollNo)+'" onchange="updateAttendanceCounts()"><option value="" selected>Select</option><option value="Present">Present</option><option value="Absent">Absent</option></select></td><td></td></tr>').join('');
+  const rows=list.map((s,i)=>'<tr><td>'+ (i+1) +'</td><td>'+esc(s.examRollNo)+'</td><td>'+esc(s.studentName||'')+'</td><td></td><td><label class="absentTick"><input type="checkbox" class="attendanceAbsentCheck" data-room="'+esc(p.room.id)+'" data-roll="'+esc(s.examRollNo)+'" onchange="updateAttendanceCounts()"> Absent</label></td><td></td></tr>').join('');
   const subjects=[...new Set(list.map(s=>s.subjectName||s.paperName).filter(Boolean))].join(', ');
   const codes=[...new Set(list.map(s=>s.subjectCode||s.examCode).filter(Boolean))].join(', ');
-  html+='<article class="attendancePage" data-room-page="'+esc(p.room.id)+'"><div class="attendanceHeader"><div class="attendanceSol">SOL</div><h2>SHAHEED SUKHDEV COLLEGE OF BUSINESS STUDIES</h2><div>UNIVERSITY OF DELHI, SECTOR-16, ROHINI, DELHI - 110089</div><h3>EXAMINATION ATTENDANCE SHEET</h3></div><div class="attendanceMeta"><span><b>DATE:</b> '+esc($('examDate').value)+'</span><span><b>SHIFT:</b> '+esc($('examTime').value)+'</span><span><b>ROOM:</b> '+esc(p.room.id)+' ('+esc(p.room.floor)+')</span></div><div class="attendanceMeta"><span><b>COURSE:</b> '+esc([...new Set(list.map(s=>s.course).filter(Boolean))].join(', '))+'</span><span><b>SEMESTER:</b> '+esc([...new Set(list.map(s=>s.Sem).filter(Boolean))].join(', '))+'</span></div><div class="attendanceMeta"><span><b>SUBJECT:</b> '+esc(subjects)+'</span><span><b>UPC:</b> '+esc(codes)+'</span></div><table class="attendanceTable"><thead><tr><th>S.No.</th><th>Exam Roll No.</th><th>Student Name</th><th>Answer Sheet No.</th><th>Attendance Status</th><th>Student Signature</th></tr></thead><tbody>'+rows+'</tbody></table><div class="attendanceFooter"><span>Total Allotted: <b class="allottedCount">'+list.length+'</b></span><span>Absent: <b class="absentCount">0</b></span><span>Present: <b class="presentCount">0</b></span><span>Pending: <b class="pendingCount">'+list.length+'</b></span></div><div class="invigilatorLine">Invigilator Name: '+esc($('attendanceInvigilator')?.value||'______________________________')+'　Signature: __________________</div></article>';
+  html+='<article class="attendancePage" data-room-page="'+esc(p.room.id)+'"><div class="attendanceHeader"><div class="attendanceSol">SOL</div><h2>SHAHEED SUKHDEV COLLEGE OF BUSINESS STUDIES</h2><div>UNIVERSITY OF DELHI, SECTOR-16, ROHINI, DELHI - 110089</div><h3>EXAMINATION ATTENDANCE SHEET</h3></div><div class="attendanceMeta"><span><b>DATE:</b> '+esc($('examDate').value)+'</span><span><b>SHIFT:</b> '+esc($('examTime').value)+'</span><span><b>ROOM:</b> '+esc(p.room.id)+' ('+esc(p.room.floor)+')</span></div><div class="attendanceMeta"><span><b>COURSE:</b> '+esc([...new Set(list.map(s=>s.course).filter(Boolean))].join(', '))+'</span><span><b>SEMESTER:</b> '+esc([...new Set(list.map(s=>s.Sem).filter(Boolean))].join(', '))+'</span></div><div class="attendanceMeta"><span><b>SUBJECT:</b> '+esc(subjects)+'</span><span><b>UPC:</b> '+esc(codes)+'</span></div><table class="attendanceTable"><thead><tr><th>S.No.</th><th>Exam Roll No.</th><th>Student Name</th><th>Answer Sheet No.</th><th>Tick if Absent</th><th>Student Signature</th></tr></thead><tbody>'+rows+'</tbody></table><div class="attendanceFooter"><span>Total Allotted: <b class="allottedCount">'+list.length+'</b></span><span>Absent: <b class="absentCount">0</b></span><span>Present: <b class="presentCount">0</b></span><span>Pending: <b class="pendingCount">'+list.length+'</b></span></div><div class="invigilatorLine">Invigilator Name: '+esc($('attendanceInvigilator')?.value||'______________________________')+'　Signature: __________________</div></article>';
  }
  $('attendanceOutput').innerHTML=html;
  updateAttendanceCounts();
@@ -278,32 +278,25 @@ function generateAttendanceSheets(){
 }
 function updateAttendanceCounts(){
  document.querySelectorAll('.attendancePage').forEach(page=>{
-  const selects=[...page.querySelectorAll('.attendanceStatusSelect')];
-  const absent=selects.filter(x=>x.value==='Absent').length;
-  const present=selects.filter(x=>x.value==='Present').length;
-  const pending=selects.length-absent-present;
+  const checks=[...page.querySelectorAll('.attendanceAbsentCheck')];
+  const absent=checks.filter(x=>x.checked).length;
   page.querySelector('.absentCount').textContent=absent;
-  page.querySelector('.presentCount').textContent=present;
-  page.querySelector('.pendingCount').textContent=pending;
+  page.querySelector('.presentCount').textContent=checks.length-absent;
  });
- const selects=[...document.querySelectorAll('.attendanceStatusSelect')];
- const absent=selects.filter(x=>x.value==='Absent').length;
- const present=selects.filter(x=>x.value==='Present').length;
- const pending=selects.length-absent-present;
- $('attendanceStatus').textContent='Attendance: '+present+' Present • '+absent+' Absent • '+pending+' Pending • '+selects.length+' Total';
+ const checks=[...document.querySelectorAll('.attendanceAbsentCheck')];
+ const absent=checks.filter(x=>x.checked).length;
+ $('attendanceStatus').textContent='Attendance: '+(checks.length-absent)+' Present • '+absent+' Absent • '+checks.length+' Total';
 }
 function downloadAbsentReport(){
- const selects=[...document.querySelectorAll('.attendanceStatusSelect')];
- if(!selects.length){alert('Generate Attendance Sheets and mark attendance first.');return}
+ const checks=[...document.querySelectorAll('.attendanceAbsentCheck')];
+ if(!checks.length){alert('Generate Attendance Sheets first.');return}
  const rows=[['Exam Date','Shift','Room','Exam Roll No.','Student Name','Attendance Status']];
- for(const sel of selects){
-  if(sel.value!=='Absent')continue;
-  const row=sel.closest('tr'),cells=row.querySelectorAll('td'),page=sel.closest('.attendancePage');
-  rows.push([$('examDate').value,$('examTime').value,sel.dataset.room,cells[1]?.textContent||'',cells[2]?.textContent||'','Absent']);
+ for(const check of checks){
+  if(!check.checked)continue;
+  const cells=check.closest('tr').querySelectorAll('td');
+  rows.push([$('examDate').value,$('examTime').value,check.dataset.room,cells[1]?.textContent||'',cells[2]?.textContent||'','Absent']);
  }
- const pending=selects.filter(x=>!x.value).length;
- if(pending){alert(pending+' student(s) still have no attendance status. Mark every student Present or Absent before downloading the final report.');return}
- if(rows.length===1){alert('No students are marked absent.');return}
+ if(rows.length===1){alert('No students are marked absent. Tick the Absent box for absent students first.');return}
  download('SOL_Absent_Report.csv',csv(rows));
 }
 function printAttendanceSheets(){
