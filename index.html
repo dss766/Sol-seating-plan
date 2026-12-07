@@ -179,6 +179,7 @@ function syncQrShift(){
 $('examTime').addEventListener('change',syncQrShift);
 async function publishToQrFinder(){
  const status=$('qrPublishStatus'),btn=$('publishQrBtn'),key=$('qrAdminKey').value.trim();
+ syncQrShift();
  const date=$('examDate').value,shift=$('qrShift').value;
  if(!key){alert('Cloudflare Admin Key enter karein.');$('qrAdminKey').focus();return}
  if(!date){alert('Exam Date select karein.');return}
