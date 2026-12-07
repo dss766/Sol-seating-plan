@@ -15,6 +15,7 @@
 <section class="panel noPrint"><h2>03  ·  SEATING PLAN & PRINT</h2><div class="row"><button class="btn" onclick="showPlans()">Preview Room Plans</button><button class="btn secondary" onclick="window.print()">Print / Export PDF</button><button class="btn secondary" onclick="downloadRoomReport()">Export Room–Subject Report</button></div><div id="planSummary" class="muted">No seating plan generated.</div></section>
 <section class="panel noPrint"><h2>04  ·  ROOM-WISE ACADEMIC REPORT</h2><div id="roomReport" class="muted">Generate a seating plan to view the room-wise report.</div></section>
 <section class="panel noPrint"><h2>05  ·  ANSWER SHEET BUNDLES</h2><p class="muted">Students are grouped by Course, Subject and Paper. Each bundle contains a maximum of 250 candidates.</p><div class="row"><button class="btn orange" onclick="buildBundles()">Generate Bundles</button><button class="btn secondary" onclick="downloadBundles()">Export Bundle Report</button></div><div id="bundles" class="muted">Import student data before generating bundles.</div></section>
+<section class="panel noPrint"><h2>06  ·  PUBLISH EXAM ROLL NUMBERS TO STUDENT QR FINDER</h2><p class="muted">After generating the seating plan, publish each student's Exam Roll Number with the allocated Room and Floor. The Admin Key is sent only to your Cloudflare Worker and is not saved by this page.</p><div class="row"><label>Cloudflare Admin Key <input id="qrAdminKey" type="password" autocomplete="off" placeholder="Enter Admin Key" style="min-width:260px"></label><label>QR Session Shift <select id="qrShift"><option value="Morning">Morning</option><option value="Evening">Evening</option><option value="Single">Single</option></select></label><button class="btn green" id="publishQrBtn" onclick="publishToQrFinder()">Publish Room Allocations</button></div><div id="qrPublishStatus" class="muted">Generate a seating plan first. The app will publish Exam Roll Number, Room and Floor for the selected date and shift.</div></section>
 <div id="printOutput"></div>
 </div>
 <script>
@@ -169,5 +170,51 @@ function downloadRoomReport(){let rows=[['Room','Course','Subject','Paper Code',
 function downloadBundles(){let rows=[['Course','Subject','Paper Code','Bundle No','Candidates','Room(s)','Roll Numbers']];for(let b of bundles){let roomNames=[...new Set(plan.flatMap(p=>p.items.filter(x=>x.type==='student'&&b.items.some(y=>y._i===x.student._i)).map(x=>p.room.id)))].join('; ');rows.push([b.s.course,b.s.subjectName,b.s.subjectCode,b.no,b.items.length,roomNames,b.items.map(x=>x.examRollNo).join(' | ')]);}download('Answer_Sheet_Bundles.csv',csv(rows))}
 function downloadSample(){download('SOL_Daily_Database_Sample.csv',csv([['course','examRollNo','Part','subjectName','subjectCode','paperType','handicapType','examDate','examTime'],['B.A.','12345678901','3','Sample Subject','ABC123','Theory','N','2026-12-06','09:30 AM'],['B.A.','12345678902','3','Sample Subject','ABC123','Theory','PWD','2026-12-06','09:30 AM']]))}
 function esc(x){return String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+
+function syncQrShift(){
+ const t=String($('examTime').value||'').toUpperCase();
+ if(/MORNING|AM/.test(t))$('qrShift').value='Morning';
+ else if(/EVENING|PM/.test(t))$('qrShift').value='Evening';
+}
+$('examTime').addEventListener('change',syncQrShift);
+async function publishToQrFinder(){
+ const status=$('qrPublishStatus'),btn=$('publishQrBtn'),key=$('qrAdminKey').value.trim();
+ const date=$('examDate').value,shift=$('qrShift').value;
+ if(!key){alert('Cloudflare Admin Key enter karein.');$('qrAdminKey').focus();return}
+ if(!date){alert('Exam Date select karein.');return}
+ if(!plan.length){alert('Pehle Generate Seating Plan karein.');return}
+ const allocated=plan.reduce((n,p)=>n+p.items.filter(x=>x.type==='student').length,0);
+ if(allocated!==activeStudents.length){alert('Sabhi candidates allocate nahi hue. Pehle room allocation complete karein.');return}
+ const byRoll=new Map(),conflicts=[];
+ for(const p of plan){
+  for(const item of p.items){
+   if(item.type!=='student')continue;
+   const roll=String(item.student.examRollNo||'').trim();
+   if(!roll){alert('Kisi candidate ka Exam Roll Number blank hai. Publish rok diya gaya.');return}
+   const floor=String(p.room.floor||'').replace(/\s*FLOOR\s*$/i,'').trim();
+   const rec={examRollNo:roll,room:String(p.room.id),floor};
+   const old=byRoll.get(roll.toUpperCase());
+   if(old&&(old.room!==rec.room||old.floor!==rec.floor))conflicts.push(roll+' (Room '+old.room+' / '+rec.room+')');
+   else byRoll.set(roll.toUpperCase(),rec);
+  }
+ }
+ if(conflicts.length){alert('Same Exam Roll Number alag rooms mein mila. Publish nahi kiya gaya:\n'+[...new Set(conflicts)].slice(0,12).join('\n'));return}
+ const rows=[...byRoll.values()];
+ if(!rows.length){alert('Publish karne ke liye records nahi mile.');return}
+ if(!confirm(date+' | '+shift+'\n'+rows.length+' unique Exam Roll Numbers publish karne hain?'))return;
+ btn.disabled=true;status.textContent='Publishing '+rows.length+' records to Cloudflare...';
+ try{
+  const response=await fetch('https://sol-room-finder.dss-76691.workers.dev/admin/import',{
+   method:'POST',
+   headers:{'Content-Type':'application/json','X-Admin-Key':key},
+   body:JSON.stringify({date,shift,rows})
+  });
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(data.error||('Cloudflare returned '+response.status));
+  status.innerHTML='<span class="good">Successfully published '+(data.imported??rows.length)+' Exam Roll Number room records to QR Room Finder.</span>';
+ }catch(err){status.innerHTML='<span class="warn">Publish failed: '+esc(err.message)+'</span>'}
+ finally{btn.disabled=false}
+}
+
 renderRoomPicker();
 </script></body></html>
