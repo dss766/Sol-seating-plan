@@ -267,7 +267,7 @@ function generateAttendanceSheets(){
  let html='';
  for(const p of rooms){
   const list=p.items.filter(x=>x.type==='student').map(x=>x.student);
-  const rows=list.map((s,i)=>'<tr><td>'+ (i+1) +'</td><td>'+esc(s.examRollNo)+'</td><td>'+esc(s.studentName||'')+'</td><td></td><td><select class="attendanceStatusSelect" data-room="'+esc(p.room.id)+'" data-roll="'+esc(s.examRollNo)+'" onchange="updateAttendanceCounts()"><option value="Present">Present</option><option value="Absent">Absent</option></select></td><td></td></tr>').join('');
+  const rows=list.map((s,i)=>'<tr><td>'+ (i+1) +'</td><td>'+esc(s.examRollNo)+'</td><td>'+esc(s.studentName||'')+'</td><td></td><td><select class="attendanceStatusSelect" data-room="'+esc(p.room.id)+'" data-roll="'+esc(s.examRollNo)+'" onchange="updateAttendanceCounts()"><option value="" selected>Select</option><option value="Present">Present</option><option value="Absent">Absent</option></select></td><td></td></tr>').join('');
   const subjects=[...new Set(list.map(s=>s.subjectName||s.paperName).filter(Boolean))].join(', ');
   const codes=[...new Set(list.map(s=>s.subjectCode||s.examCode).filter(Boolean))].join(', ');
   html+='<article class="attendancePage" data-room-page="'+esc(p.room.id)+'"><div class="attendanceHeader"><div class="attendanceSol">SOL</div><h2>SHAHEED SUKHDEV COLLEGE OF BUSINESS STUDIES</h2><div>UNIVERSITY OF DELHI, SECTOR-16, ROHINI, DELHI - 110089</div><h3>EXAMINATION ATTENDANCE SHEET</h3></div><div class="attendanceMeta"><span><b>DATE:</b> '+esc($('examDate').value)+'</span><span><b>SHIFT:</b> '+esc($('examTime').value)+'</span><span><b>ROOM:</b> '+esc(p.room.id)+' ('+esc(p.room.floor)+')</span></div><div class="attendanceMeta"><span><b>COURSE:</b> '+esc([...new Set(list.map(s=>s.course).filter(Boolean))].join(', '))+'</span><span><b>SEMESTER:</b> '+esc([...new Set(list.map(s=>s.Sem).filter(Boolean))].join(', '))+'</span></div><div class="attendanceMeta"><span><b>SUBJECT:</b> '+esc(subjects)+'</span><span><b>UPC:</b> '+esc(codes)+'</span></div><table class="attendanceTable"><thead><tr><th>S.No.</th><th>Exam Roll No.</th><th>Student Name</th><th>Answer Sheet No.</th><th>Attendance Status</th><th>Student Signature</th></tr></thead><tbody>'+rows+'</tbody></table><div class="attendanceFooter"><span>Total Allotted: <b class="allottedCount">'+list.length+'</b></span><span>Absent: <b class="absentCount">0</b></span><span>Present: <b class="presentCount">'+list.length+'</b></span></div><div class="invigilatorLine">Invigilator Name: '+esc($('attendanceInvigilator')?.value||'______________________________')+'　Signature: __________________</div></article>';
@@ -280,13 +280,17 @@ function updateAttendanceCounts(){
  document.querySelectorAll('.attendancePage').forEach(page=>{
   const selects=[...page.querySelectorAll('.attendanceStatusSelect')];
   const absent=selects.filter(x=>x.value==='Absent').length;
-  const present=selects.length-absent;
+  const present=selects.filter(x=>x.value==='Present').length;
+  const pending=selects.length-absent-present;
   page.querySelector('.absentCount').textContent=absent;
   page.querySelector('.presentCount').textContent=present;
+  page.querySelector('.pendingCount').textContent=pending;
  });
  const selects=[...document.querySelectorAll('.attendanceStatusSelect')];
  const absent=selects.filter(x=>x.value==='Absent').length;
- $('attendanceStatus').textContent='Attendance marked: '+(selects.length-absent)+' Present • '+absent+' Absent • '+selects.length+' Total';
+ const present=selects.filter(x=>x.value==='Present').length;
+ const pending=selects.length-absent-present;
+ $('attendanceStatus').textContent='Attendance: '+present+' Present • '+absent+' Absent • '+pending+' Pending • '+selects.length+' Total';
 }
 function downloadAbsentReport(){
  const selects=[...document.querySelectorAll('.attendanceStatusSelect')];
@@ -297,6 +301,8 @@ function downloadAbsentReport(){
   const row=sel.closest('tr'),cells=row.querySelectorAll('td'),page=sel.closest('.attendancePage');
   rows.push([$('examDate').value,$('examTime').value,sel.dataset.room,cells[1]?.textContent||'',cells[2]?.textContent||'','Absent']);
  }
+ const pending=selects.filter(x=>!x.value).length;
+ if(pending){alert(pending+' student(s) still have no attendance status. Mark every student Present or Absent before downloading the final report.');return}
  if(rows.length===1){alert('No students are marked absent.');return}
  download('SOL_Absent_Report.csv',csv(rows));
 }
