@@ -26,7 +26,23 @@
  .footgrid{font-size:9px!important;font-weight:900!important;margin-top:2mm!important;gap:2mm!important}
  .pwdTable,.pwdTable th,.pwdTable td{font-family:"Arial Black",Arial,sans-serif!important;font-weight:900!important}
 }
-</style><style id="pageStyle">@page{size:A4 landscape;margin:5mm}</style></head><body>
+
+/* High-visibility print revision: fill seat cells and enlarge academic headings */
+@media print{
+ .college{font-size:16px!important;line-height:1.25!important}
+ .subcollege{font-size:12px!important;line-height:1.25!important;margin-top:1mm!important}
+ .roomMeta{font-size:13px!important;line-height:1.35!important;margin:2.5mm 0 3mm!important}
+ .roomMetaTop{gap:8px!important}
+ .roomMetaSubject{margin-top:2mm!important}
+ .meta{font-size:12px!important;margin:3mm 0 2mm!important}
+ .roomtitle{font-size:17px!important;margin:2mm 0 3mm!important}
+ .seatgrid{height:108mm!important;gap:1.2px!important}
+ .seat{font-size:23px!important;line-height:1.05!important;padding:1px!important}
+ .seat.heading{font-size:13px!important;line-height:1.12!important;padding:2px!important}
+ .counts{font-size:10px!important}
+ .counts table{font-size:10px!important}
+ .footgrid{font-size:10px!important}
+}</style><style id="pageStyle">@page{size:A4 landscape;margin:5mm}</style></head><body>
 <header class="top"><div class="brandline"><span class="brandmark">SOL</span><div><h1>SSCBS | Examination Operations Portal</h1><p>Seating Allocation · Room Management · Answer Sheet Bundling</p></div><span class="headerTag">UNIVERSITY OF DELHI</span></div></header>
 <div class="wrap">
 <section class="panel noPrint"><h2>01  ·  STUDENT DATABASE</h2><div class="row"><input type="file" id="dbFile" accept=".txt,.csv,.tsv" multiple><button class="btn" onclick="loadDB()">Import Selected CSV Files</button><button class="btn secondary" onclick="downloadSample()">Download CSV Template</button></div><p class="muted">Select one or multiple daily portal CSV files together (UTF-8 or UTF-16). The importer combines all selected files, skips exact duplicate candidate-paper records, and detects exam dates and shifts automatically. Your files are processed locally in this browser.</p><div id="dbStatus" class="muted">No student data imported yet.</div></section>
