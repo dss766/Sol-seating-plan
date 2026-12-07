@@ -42,7 +42,12 @@
  .counts{font-size:10px!important}
  .counts table{font-size:10px!important}
  .footgrid{font-size:10px!important}
-}</style><style id="pageStyle">@page{size:A4 landscape;margin:5mm}</style></head><body>
+}
+.attendancePage{background:#fff;color:#111;margin:14px auto;padding:18px;max-width:800px;border:1px solid #cbd5e1;page-break-after:always;font-family:Arial,sans-serif}
+.attendanceHeader{text-align:center;position:relative;line-height:1.4}.attendanceHeader h2{font-size:17px;margin:3px 35px}.attendanceHeader h3{font-size:15px;margin:12px 0 8px;text-decoration:underline}.attendanceSol{position:absolute;right:0;top:0;border:2px solid #173b70;padding:3px 8px;font-weight:900;color:#173b70}
+.attendanceMeta{display:flex;justify-content:space-between;gap:12px;margin:9px 0;font-size:11px;flex-wrap:wrap}.attendanceTable{width:100%;border-collapse:collapse;font-size:10px;margin-top:12px}.attendanceTable th,.attendanceTable td{border:1px solid #333;padding:7px 5px;height:30px}.attendanceTable th{text-align:center;background:#f0f3f8}.attendanceTable td:nth-child(1),.attendanceTable td:nth-child(2){text-align:center}.attendanceFooter{display:flex;justify-content:space-between;margin-top:14px;font-size:11px;font-weight:bold}.invigilatorLine{margin-top:24px;font-size:11px}
+@media print{body.printingAttendance #printOutput,body.printingAttendance .top,body.printingAttendance .noPrint{display:none!important}body.printingAttendance #attendanceOutput{display:block!important}body.printingAttendance .attendancePage{border:0;margin:0;padding:0;max-width:none;break-after:page;page-break-after:always}body.printingAttendance .attendancePage:last-child{break-after:auto;page-break-after:auto}}
+</style><style id="pageStyle">@page{size:A4 landscape;margin:5mm}</style></head><body>
 <header class="top"><div class="brandline"><span class="brandmark">SOL</span><div><h1>SSCBS | Examination Operations Portal</h1><p>Seating Allocation · Room Management · Answer Sheet Bundling</p></div><span class="headerTag">UNIVERSITY OF DELHI</span></div></header>
 <div class="wrap">
 <section class="panel noPrint"><h2>01  ·  STUDENT DATABASE</h2><div class="row"><input type="file" id="dbFile" accept=".txt,.csv,.tsv" multiple><button class="btn" onclick="loadDB()">Import Selected CSV Files</button><button class="btn secondary" onclick="downloadSample()">Download CSV Template</button></div><p class="muted">Select one or multiple daily portal CSV files together (UTF-8 or UTF-16). The importer combines all selected files, skips exact duplicate candidate-paper records, and detects exam dates and shifts automatically. Your files are processed locally in this browser.</p><div id="dbStatus" class="muted">No student data imported yet.</div></section>
@@ -51,6 +56,9 @@
 <section class="panel noPrint"><h2>04  ·  ROOM-WISE ACADEMIC REPORT</h2><div id="roomReport" class="muted">Generate a seating plan to view the room-wise report.</div></section>
 <section class="panel noPrint"><h2>05  ·  ANSWER SHEET BUNDLES</h2><p class="muted">Students are grouped by Course, Subject and Paper. Each bundle contains a maximum of 250 candidates.</p><div class="row"><button class="btn orange" onclick="buildBundles()">Generate Bundles</button><button class="btn secondary" onclick="downloadBundles()">Export Bundle Report</button></div><div id="bundles" class="muted">Import student data before generating bundles.</div></section>
 <section class="panel noPrint"><h2>06  ·  PUBLISH EXAM ROLL NUMBERS TO STUDENT QR FINDER</h2><p class="muted">After generating the seating plan, publish each student's Exam Roll Number with the allocated Room and Floor. The Admin Key is sent only to your Cloudflare Worker and is not saved by this page.</p><div class="row"><label>Cloudflare Admin Key <input id="qrAdminKey" type="password" autocomplete="off" placeholder="Enter Admin Key" style="min-width:260px"></label><label>QR Session Shift <select id="qrShift"><option value="Morning">Morning</option><option value="Evening">Evening</option><option value="Single">Single</option></select></label><button class="btn green" id="publishQrBtn" onclick="publishToQrFinder()">Publish Room Allocations</button></div><div id="qrPublishStatus" class="muted">Generate a seating plan first. The app will publish Exam Roll Number, Room and Floor for the selected date and shift.</div></section>
+
+<section class="panel noPrint"><h2>07 · ROOM-WISE ATTENDANCE SHEETS</h2><p class="muted">Generate one printable attendance sheet for every occupied room using the current seating allocation. Invigilator can write “Absent” in the signature column for absent students.</p><div class="row"><button class="btn green" onclick="generateAttendanceSheets()">Generate Attendance Sheets</button><button class="btn secondary" onclick="printAttendanceSheets()">Print Attendance Sheets</button></div><div id="attendanceStatus" class="muted">Generate a seating plan first.</div></section>
+<div id="attendanceOutput"></div>
 <div id="printOutput"></div>
 </div>
 <script>
@@ -250,6 +258,30 @@ async function publishToQrFinder(){
   status.innerHTML='<span class="good">Successfully published '+(data.imported??rows.length)+' Exam Roll Number room records to QR Room Finder.</span>';
  }catch(err){status.innerHTML='<span class="warn">Publish failed: '+esc(err.message)+'</span>'}
  finally{btn.disabled=false}
+}
+
+
+function generateAttendanceSheets(){
+ if(!plan.length){alert('Please generate the seating plan first.');return}
+ const rooms=plan.filter(p=>p.items.some(x=>x.type==='student'));
+ let html='';
+ for(const p of rooms){
+  const list=p.items.filter(x=>x.type==='student').map(x=>x.student);
+  const rows=list.map((s,i)=>'<tr><td>'+ (i+1) +'</td><td>'+esc(s.examRollNo)+'</td><td>'+esc(s.studentName||'')+'</td><td></td><td></td></tr>').join('');
+  const subjects=[...new Set(list.map(s=>s.subjectName||s.paperName).filter(Boolean))].join(', ');
+  const codes=[...new Set(list.map(s=>s.subjectCode||s.examCode).filter(Boolean))].join(', ');
+  html+='<article class="attendancePage"><div class="attendanceHeader"><div class="attendanceSol">SOL</div><h2>SHAHEED SUKHDEV COLLEGE OF BUSINESS STUDIES</h2><div>UNIVERSITY OF DELHI, SECTOR-16, ROHINI, DELHI - 110089</div><h3>EXAMINATION ATTENDANCE SHEET</h3></div><div class="attendanceMeta"><span><b>DATE:</b> '+esc($('examDate').value)+'</span><span><b>SHIFT:</b> '+esc($('examTime').value)+'</span><span><b>ROOM:</b> '+esc(p.room.id)+' ('+esc(p.room.floor)+')</span></div><div class="attendanceMeta"><span><b>COURSE:</b> '+esc([...new Set(list.map(s=>s.course).filter(Boolean))].join(', '))+'</span><span><b>SEMESTER:</b> '+esc([...new Set(list.map(s=>s.Sem).filter(Boolean))].join(', '))+'</span></div><div class="attendanceMeta"><span><b>SUBJECT:</b> '+esc(subjects)+'</span><span><b>UPC:</b> '+esc(codes)+'</span></div><table class="attendanceTable"><thead><tr><th>S.No.</th><th>Exam Roll No.</th><th>Student Name</th><th>Answer Sheet No.</th><th>Student Signature / Absent</th></tr></thead><tbody>'+rows+'</tbody></table><div class="attendanceFooter"><span>Total Allotted: '+list.length+'</span><span>Absent: __________</span><span>Present: __________</span></div><div class="invigilatorLine">Invigilator Name: ______________________________　Signature: __________________</div></article>';
+ }
+ $('attendanceOutput').innerHTML=html;
+ $('attendanceStatus').textContent=rooms.length+' room-wise attendance sheet(s) generated • '+rooms.reduce((n,p)=>n+p.items.filter(x=>x.type==='student').length,0)+' students.';
+}
+function printAttendanceSheets(){
+ if(!$('attendanceOutput').innerHTML.trim()){generateAttendanceSheets();if(!$('attendanceOutput').innerHTML.trim())return}
+ $('pageStyle').textContent='@page{size:A4 portrait;margin:8mm}';
+ document.body.classList.add('printingAttendance');
+ window.print();
+ document.body.classList.remove('printingAttendance');
+ $('pageStyle').textContent='@page{size:A4 landscape;margin:5mm}';
 }
 
 renderRoomPicker();
